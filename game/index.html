@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starfall Survey — The Virellan Reach</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #050914;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #e8ecff; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .panel { position: fixed; background: rgba(5, 10, 22, 0.78); border: 1px solid rgba(140, 170, 255, 0.35);
+    border-radius: 8px; padding: 10px 12px; backdrop-filter: blur(2px); }
+  #mission { top: 12px; left: 12px; min-width: 240px; }
+  #mission h1 { margin: 0 0 2px; font-size: 17px; letter-spacing: 2px; color: #ffe9a0; }
+  #mission .sub { font-size: 12px; color: #9fb2d8; }
+  #mission .row { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; margin-top: 6px; }
+  #mission .row b { color: #7fd4ff; }
+  #gauges { top: 12px; right: 12px; width: 230px; }
+  .gauge { margin: 4px 0 8px; }
+  .gauge label { display: flex; justify-content: space-between; font-size: 12px;
+    letter-spacing: 1px; color: #c8d4f0; }
+  .gauge .bar { height: 10px; background: #16203a; border-radius: 5px; overflow: hidden; margin-top: 3px; }
+  .gauge .fill { height: 100%; background: #7fd4ff; transition: width 0.2s; }
+  .gauge.fuel .fill { background: #ffb347; }
+  .gauge.low .fill { background: #ff5a4a; }
+  #side { top: 148px; right: 12px; width: 230px; max-height: calc(100% - 260px); overflow: hidden; }
+  #side h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: 2px; color: #ffe9a0; }
+  .cargo-row { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; }
+  .cargo-row .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .cargo-row b { color: #7fd4ff; }
+  #log { margin-top: 10px; border-top: 1px solid rgba(140, 170, 255, 0.25); padding-top: 8px; }
+  .log-line { font-size: 12px; line-height: 1.45; color: #d5ddf2; margin-bottom: 5px; }
+  .log-line .log-time { color: #7fa8c4; margin-right: 4px; }
+  .log-line.dim { color: #7a88a8; font-style: italic; }
+  #controls { left: 12px; bottom: 12px; font-size: 12px; color: #b8c4de; line-height: 1.6; }
+  #controls b { color: #ffe9a0; }
+  #actions { right: 12px; bottom: 12px; display: flex; gap: 8px; }
+  button { background: #1a2a4a; color: #e8ecff; border: 1px solid #7fa8c4; border-radius: 6px;
+    padding: 8px 14px; font-size: 13px; cursor: pointer; }
+  button:hover { background: #27406e; }
+  button.primary { background: #8a5a1e; border-color: #ffb347; color: #ffe9a0; }
+  #dock-hint { left: 50%; transform: translateX(-50%); bottom: 12px; background: rgba(20, 30, 10, 0.85);
+    border: 1px solid #9fe8b0; color: #c8f0d0; padding: 8px 16px; border-radius: 6px; font-size: 13px; }
+  .overlay { position: fixed; inset: 0; background: rgba(3, 6, 14, 0.82); display: flex;
+    align-items: center; justify-content: center; z-index: 10; }
+  /* A stylesheet display beats the hidden attribute: hide explicitly. */
+  .overlay[hidden], #dock-hint[hidden] { display: none; }
+  .overlay .card { max-width: 620px; padding: 28px 34px; border: 1px solid rgba(255, 233, 160, 0.5);
+    border-radius: 12px; background: rgba(8, 14, 30, 0.95); text-align: center; }
+  .overlay h1 { margin: 0 0 8px; font-size: 34px; letter-spacing: 4px; color: #ffe9a0; }
+  .overlay h2 { margin: 0 0 12px; font-size: 20px; color: #7fd4ff; }
+  .overlay p { font-size: 15px; line-height: 1.6; color: #d5ddf2; }
+  .overlay .keys { font-size: 13px; color: #9fb2d8; line-height: 1.9; margin: 14px 0; }
+  .overlay .keys b { color: #ffe9a0; }
+  #end-totals { font-size: 15px; line-height: 1.9; margin: 12px 0; text-align: left; }
+  #end-totals b { color: #7fd4ff; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="800" aria-label="Starfall Survey: fly the survey ship across the Virellan Reach, scan worlds, collect resources"></canvas>
+
+<div class="panel" id="mission">
+  <h1>STARFALL SURVEY</h1>
+  <div class="sub">Survey ship <i>Kestrel</i> · the Virellan Reach</div>
+  <div class="row"><span id="clock">SOL 1/12</span><span id="surveyed">0 / 8 worlds</span></div>
+  <div class="row"><span>Credits <b id="credits">0 cr</b></span><span id="score">Score 0</span></div>
+</div>
+
+<div class="panel" id="gauges">
+  <div class="gauge fuel" id="fuel"><label><span>FUEL</span><span class="value">100</span></label><div class="bar"><div class="fill" style="width:100%"></div></div></div>
+  <div class="gauge" id="hull"><label><span>HULL</span><span class="value">100</span></label><div class="bar"><div class="fill" style="width:100%"></div></div></div>
+</div>
+
+<div class="panel" id="side">
+  <h2>CARGO HOLD</h2>
+  <div id="cargo"></div>
+  <h2>SHIP'S LOG</h2>
+  <div id="log"></div>
+</div>
+
+<div class="panel" id="controls">
+  <b>W A S D / arrows</b> thrust · turn · brake &nbsp;·&nbsp; <b>E</b> scan &nbsp;·&nbsp; <b>F</b> collect<br>
+  <b>Click a world</b> to set a nav target &nbsp;·&nbsp; <b>Enter</b> start / restart
+</div>
+
+<div id="actions">
+  <button id="btn-scan" class="primary">SCAN (E)</button>
+  <button id="btn-collect">COLLECT (hold F)</button>
+  <button id="btn-mute">SOUND: ON</button>
+  <button id="btn-restart">RESTART</button>
+</div>
+
+<div class="panel" id="dock-hint" hidden></div>
+
+<div class="overlay" id="title-screen">
+  <div class="card">
+    <h1>STARFALL SURVEY</h1>
+    <h2>The Virellan Reach</h2>
+    <p>You are the survey ship <i>Kestrel</i>, alone in a system nobody has mapped.
+    Eight worlds wait out there — a ringed giant to skim, crystal deserts, a dead
+    station with star charts. Fuel and time are both short. Survey them all before
+    the 12-sol window closes, and bring the Reach home in your log.</p>
+    <div class="keys">
+      <b>W / ↑</b> thrust &nbsp; <b>A D / ← →</b> turn &nbsp; <b>S / ↓</b> brake<br>
+      <b>E</b> scan &nbsp;·&nbsp; <b>F</b> hold to collect &nbsp;·&nbsp; <b>Click</b> a world to navigate to it<br>
+      Skim <b>Kessar</b> for fuel · refine <b>ice</b> for fuel · mind the star's heat
+    </div>
+    <button id="btn-start" class="primary" style="font-size:16px; padding: 10px 26px;">LAUNCH SURVEY</button>
+  </div>
+</div>
+
+<div class="overlay" id="end-screen" hidden>
+  <div class="card">
+    <h1 id="end-title">MISSION COMPLETE</h1>
+    <p id="end-reason"></p>
+    <div id="end-totals"></div>
+    <button id="btn-again" class="primary" style="font-size:16px; padding: 10px 26px;">FLY AGAIN</button>
+  </div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
